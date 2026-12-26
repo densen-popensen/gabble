@@ -1,0 +1,23 @@
+{
+  "name": "gabble",
+  "version": "2.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc -p .",
+    "build": "vite build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@mtcute/web": "^0.32.9",
+    "ogg-opus-decoder": "^1.7.5",
+    "opus-recorder": "^8.0.5",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

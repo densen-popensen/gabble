@@ -4,7 +4,11 @@ const SERVER_KEY = 'BHEbKOXt-GD8MCTTYiAYT3I5R4MB0epIE7Tbbymj1uR0xJRE_7m27eXTVAC_
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0))
 export const pushPossible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 export async function enablePush(b: Backend) {
-  if (await Notification.requestPermission() !== 'granted') throw new Error('Mitteilungen wurden nicht erlaubt. Bitte in den Einstellungen des iPads unter Mitteilungen > Gabble einschalten.')
+  const p = await Notification.requestPermission()
+  if (p === 'default') throw new Error('Die Frage des Browsers wurde nicht beantwortet. Bitte nochmal versuchen und „Zulassen“ wählen.')
+  if (p !== 'granted') throw new Error(/iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    ? 'Mitteilungen sind gesperrt. Bitte in den iPad-Einstellungen unter Mitteilungen > Gabble einschalten.'
+    : 'Der Browser blockiert Mitteilungen. Bitte links neben der Adresse auf das Symbol klicken, Benachrichtigungen zulassen und die Seite neu laden.')
   await renewPush(b)
 }
 /** Telegram verlangt, dass sich das Gerät regelmäßig neu meldet: bei jedem Start. */

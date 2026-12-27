@@ -11,3 +11,8 @@ await t('Freigegebener Kontakt',{loc_key:'MESSAGE_TEXT',title:'Anna',description
 await t('Freigegebene Gruppe',{loc_key:'CHAT_MESSAGE_TEXT',title:'Familie',description:'Anna: Hallo',custom:{channel_id:'77',from_id:'5'}},1)
 await t('Fremde bleiben still',{loc_key:'MESSAGE_TEXT',title:'X',description:'Gewinn!',custom:{from_id:'999'}},0)
 await t('Lesebestätigung bleibt still',{loc_key:'READ_HISTORY',custom:{from_id:'2'}},0)
+const f=(o)=>({data:{...o,custom:JSON.stringify(o.custom),loc_args:JSON.stringify(o.loc_args)},from:'1',fcmMessageId:'x'})
+await t('Firebase: Text',f({loc_key:'MESSAGE_TEXT',loc_args:['Anna','Hallo Oma'],custom:{from_id:'2'}}),1)
+await t('Firebase: Foto in Gruppe',f({loc_key:'CHAT_MESSAGE_PHOTO',loc_args:['Peter','Familie'],custom:{channel_id:'77'}}),1)
+await t('Firebase: Fremde still',f({loc_key:'MESSAGE_TEXT',loc_args:['X','Gewinn'],custom:{from_id:'999'}}),0)
+await t('Firebase: verschlüsselt',{data:{p:'abc'}},1)

@@ -15,7 +15,7 @@ export class Telegram implements Backend {
       initConnectionOptions: { deviceModel: 'Gabble', appVersion: '2.0', systemLangCode: 'de', langCode: 'de' },
     })
     const upd = (incoming: boolean) => (m: Message) =>
-      this.cb({ type: 'chat', chat: m.chat.id, incoming: incoming && !m.isOutgoing })
+      this.cb({ type: 'chat', chat: m.chat.id, incoming: incoming && !m.isOutgoing, msg: this.msg(m) })
     this.c.onNewMessage.add(upd(true))
     this.c.onEditMessage.add(upd(false))
     this.c.onDeleteMessage.add(() => this.cb({ type: 'refresh' }))
@@ -94,12 +94,9 @@ export class Telegram implements Backend {
 
   async ping() { await this.c.call({ _: 'updates.getState' }) }
 
-  async registerPush(sub: PushSubscriptionJSON) {
-    await this.c.call({
-      _: 'account.registerDevice', noMuted: true, tokenType: 10,
-      token: JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, vapid: true }),
-      appSandbox: false, secret: new Uint8Array(0), otherUids: [],
-    })
+  async registerPush(token: string) {
+    // Typ 2 = Firebase
+    await this.c.call({ _: 'account.registerDevice', noMuted: true, tokenType: 2, token, appSandbox: false, secret: new Uint8Array(0), otherUids: [] })
   }
 
   async logout() { await this.c.logOut() }

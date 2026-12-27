@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator'
 import { ic } from './icons'
 import { Demo } from './demo'
 import { player, playable, unlock, ding, record, type Rec } from './audio'
-import { enablePush, renewPush, pushPossible, testNotice } from './push'
+import { enablePush, renewPush, pushPossible, pushActive, notice } from './push'
 import { get, set, clear, isDemo, shareWithWorker, type Saved } from './store'
 import type { Backend, Chat, Msg } from './types'
 declare const __V__: string
@@ -358,12 +358,12 @@ async function pick() {
   V.onchange = (e) => { const i = e.target as HTMLInputElement; if (i.type !== 'checkbox') return; const id = Number(i.value); order = order.filter((x) => x !== id); if (i.checked) order.push(id) }
 }
 function settings(note = '') {
-  const p = !pushPossible() ? 'hier nicht möglich' : Notification.permission === 'granted' ? 'eingeschaltet' : 'ausgeschaltet'
+  const p = !pushPossible() ? 'hier nicht möglich' : pushActive() ? 'eingeschaltet' : 'ausgeschaltet'
   setup('settings', `<h2>Fast fertig</h2><p>Hierher zurück: in der Übersicht drei Sekunden auf das Wort „Übersicht“ drücken.</p><p class="err">${esc(note)}</p>
 <button class="big" data-a="home">Zur Übersicht</button><button class="big soft" data-a="pick">Unterhaltungen auswählen</button><p>Mitteilungen: <b>${p}</b></p>${pushPossible() ? '<button class="big soft" data-a="push">Mitteilungen einschalten</button><button class="big soft" data-a="test">Probe-Mitteilung</button>' : ''}<button class="big soft" data-a="out">Abmelden</button><p>Stand: ${__V__.slice(0, 16).replace('T', ' ')}</p>`, {
     home, pick,
     push: () => { enablePush(B).then(() => settings('Mitteilungen sind eingeschaltet.'), (e) => { console.error(e); settings('Nicht geklappt: ' + (e?.message ?? e)) }) },
-    test: () => { testNotice().catch((e) => settings('Nicht geklappt: ' + (e?.message ?? e))) },
+    test: () => { notice('Gabble', 'So sieht eine Mitteilung aus.').catch((e) => settings('Nicht geklappt: ' + (e?.message ?? e))) },
     out: (b) => {
       if (b.dataset.sure) { B.logout().catch(() => {}).finally(() => { clear(); location.reload() }) }
       else { b.dataset.sure = '1'; b.textContent = 'Wirklich abmelden?'; b.className = 'big del' }
@@ -416,6 +416,12 @@ async function boot() {
     if (e.type === 'net') { clearTimeout(netTimer); if (e.ok) NET.hidden = true; else netTimer = window.setTimeout(() => { NET.hidden = false }, 5000); return }
     if (e.type === 'chat' && !saved.some((c) => c.id === e.chat)) return
     if (e.type === 'chat' && e.incoming && !['rec', 'voice', 'review'].includes(screen)) ding()
+    // App läuft, liegt aber im Hintergrund: Mitteilung direkt anzeigen
+    if (e.type === 'chat' && e.incoming && document.hidden && pushPossible() && Notification.permission === 'granted') {
+      const c = saved.find((x) => x.id === e.chat)!, m = e.msg
+      const what = m?.text || { photo: 'hat ein Foto geschickt', voice: 'hat eine Sprachnachricht geschickt', video: 'hat ein Video geschickt', sticker: 'hat einen Sticker geschickt', text: '', other: '' }[m?.kind ?? 'other'] || 'Neue Nachricht'
+      notice(c.name, c.group && m ? `${m.who}: ${what}` : what, c.id).catch(() => {})
+    }
     refresh().catch(() => {})
   })
   const was = get('in', false)

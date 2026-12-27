@@ -6,7 +6,7 @@ export interface Msg {
   text: string; dur?: number; ratio?: number
   load?: () => Promise<Blob>
 }
-export type Ev = { type: 'chat'; chat: number; incoming: boolean } | { type: 'refresh' } | { type: 'net'; ok: boolean }
+export type Ev = { type: 'chat'; chat: number; incoming: boolean; msg?: Msg } | { type: 'refresh' } | { type: 'net'; ok: boolean }
 export interface LoginUi {
   qr(url: string): void
   password(wrong: boolean): Promise<string>
@@ -20,7 +20,7 @@ export interface Backend {
   sendPhoto(chat: number, jpg: Uint8Array): Promise<number>
   sendVoice(chat: number, ogg: Uint8Array, dur: number, wave: number[]): Promise<number>
   ping(): Promise<void>
-  registerPush(sub: PushSubscriptionJSON): Promise<void>
+  registerPush(token: string): Promise<void>
   logout(): Promise<void>
   on(cb: (e: Ev) => void): void
 }

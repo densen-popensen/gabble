@@ -19,3 +19,8 @@ Zurück in die Einrichtung: in der Übersicht drei Sekunden auf „Übersicht“
 
 Wartung: `npm update @mtcute/web && npm run check && npm run build`. Die App lädt neue Versionen selbst.
 Zugangsdaten gehören nicht ins Repository, sie bleiben auf dem Gerät.
+
+## Mitteilungen (Firebase)
+Telegram stellt Mitteilungen an eigene Apps nur über ein eigenes Firebase-Projekt zu.
+- Öffentlich, gehört in `public/config.json` unter `firebase`: `apiKey`, `projectId`, `messagingSenderId`, `appId`, `vapidKey`.
+- **Geheim**, nur auf my.telegram.org unter „Push credentials > FCM“ hochladen: die JSON-Datei des Dienstkontos. Niemals ins Repository.

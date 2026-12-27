@@ -12,6 +12,7 @@
   "license": "ISC",
   "dependencies": {
     "@mtcute/web": "^0.32.9",
+    "firebase": "^13.5.1",
     "ogg-opus-decoder": "^1.7.5",
     "opus-recorder": "^8.0.5",
     "qrcode-generator": "^2.0.4"

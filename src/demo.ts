@@ -16,7 +16,7 @@ export class Demo implements Backend {
       { who: 'Peter', whoId: 3, kind: 'photo', ratio: 0.81, load: file('demo/foto.jpg'), at: t - 30 * h },
       { text: 'Oh, wie schön! 😊' }])
     add(2, 'Anna', false, [{ kind: 'voice', dur: 3, load: file('demo/sprache.ogg') }])
-    add(3, 'Peter', false, [{ who: 'Peter', whoId: 3, text: 'Ich bringe dir morgen die Einkäufe vorbei.' }])
+    add(3, 'Peter', false, [{ who: 'Peter', whoId: 3, kind: 'photo', ratio: 1.33, text: 'Der Garten im Frühling', load: file('demo/foto2.jpg'), at: t - 5 * h }, { who: 'Peter', whoId: 3, text: 'Ich bringe dir morgen die Einkäufe vorbei.' }])
   }
   private at(id: number) { return this.d.find((x) => x.c.id === id)! }
   on(cb: (e: Ev) => void) { this.cb = cb }
@@ -24,6 +24,10 @@ export class Demo implements Backend {
   async allChats() { return this.d.map((x) => ({ ...x.c })) }
   async chats(ids: number[]) { return this.d.filter((x) => ids.includes(x.c.id)).map((x) => ({ ...x.c })) }
   async history(id: number, before?: Msg) { return { msgs: before ? [] : [...this.at(id).m], more: false } }
+  async photos(id: number, before?: number) {
+    return { msgs: this.at(id).m.filter((m) => m.kind === 'photo' && (!before || m.id < before)).reverse(), more: false }
+  }
+  async avatar(id: number) { return id === 2 ? null : (await fetch('demo/foto2.jpg')).blob() }
   async read() {}
   private push(id: number, m: Partial<Msg>) {
     const x = this.at(id)

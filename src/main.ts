@@ -34,26 +34,39 @@ const top = (t: string) => `<button class="top" data-a="back">${ic('back')}Zurü
 const isNew = (c: Saved) => (last[c.id] ?? 0) > (seen[c.id] ?? 0)
 function home() {
   cur = null
-  show('home', `<div class="top" id="title">Übersicht</div><div class="main" id="list"></div>`, {
+  show('home', `<div class="top" id="title">Übersicht</div><div class="main" id="list"></div><div class="bar"><button data-a="album">${ic('pics')}Alle Fotos ansehen</button></div>`, {
     open: (b) => openChat(Number(b.dataset.i)),
+    album,
   })
   drawList()
-  // Einrichtung für Angehörige: Überschrift drei Sekunden gedrückt halten
-  let t = 0
-  const h = $('#title')
-  h.onpointerdown = () => { t = window.setTimeout(settings, 3000) }
-  h.onpointerup = h.onpointerleave = h.onpointercancel = () => clearTimeout(t)
+  // Einrichtung für Angehörige: sechsmal schnell auf die Überschrift tippen
+  let taps: number[] = []
+  $('#title').onclick = () => { taps = [...taps.filter((t) => Date.now() - t < 3000), Date.now()]; if (taps.length >= 6) settings() }
+}
+const faces = new Map<number, string>() // Profilbilder
+const face = (c: Saved) => faces.has(c.id) ? `<img src="${faces.get(c.id)}" alt="">` : ic(c.group ? 'many' : 'one')
+let facesAt = 0
+async function loadFaces() {
+  if (Date.now() - facesAt < 6 * 3600e3) return
+  facesAt = Date.now()
+  await Promise.all(saved.map(async (c) => {
+    const b = await B.avatar(c.id).catch(() => null)
+    const old = faces.get(c.id)
+    if (b) faces.set(c.id, URL.createObjectURL(b))
+    if (b && old) setTimeout(() => URL.revokeObjectURL(old), 60000)
+  }))
+  drawList(); drawRest()
 }
 function drawList() {
   if (screen !== 'home') return
-  $('#list').innerHTML = saved.map((c) => `<button class="row ${isNew(c) ? 'un' : ''}" data-a="open" data-i="${c.id}"><span class="av">${ic(c.group ? 'many' : 'one')}</span><b>${esc(c.name)}</b>${isNew(c) ? `<span class="new">${ic('mail')}Neu</span>` : ''}</button>`).join('')
+  $('#list').innerHTML = saved.map((c) => `<button class="row ${isNew(c) ? 'un' : ''}" data-a="open" data-i="${c.id}"><span class="av">${face(c)}</span><b>${esc(c.name)}</b>${isNew(c) ? `<span class="new">${ic('mail')}Neu</span>` : ''}</button>`).join('')
 }
 let refreshing: Promise<void> | null = null
 function refresh() {
   return refreshing ??= (async () => {
     try {
       for (const c of await B.chats(saved.map((x) => x.id))) last[c.id] = c.lastId
-      drawList(); drawRest(); badge()
+      drawList(); drawRest(); badge(); loadFaces()
       if (screen === 'chat' && cur) await loadChat(cur)
     } finally { refreshing = null }
   })()
@@ -72,7 +85,7 @@ function markSeen(id: number, msg: number) {
 let msgs: Msg[] = [], more = false
 const blobs = new Map<string, Promise<string>>()
 const url = (m: Msg, conv?: (b: Blob) => Promise<Blob>) => {
-  const k = `${cur!.id}:${m.id}`
+  const k = `${m.chat ?? cur!.id}:${m.id}`
   let p = blobs.get(k)
   if (!p) {
     p = m.load!().then((b) => conv ? conv(b) : b).then((b) => URL.createObjectURL(b))
@@ -223,6 +236,68 @@ async function fullVideo(b: HTMLButtonElement, m: Msg) {
   finally { s.textContent = 'Video ansehen'; b.disabled = false }
 }
 
+// ---------- Fotoalbum: alle Fotos aller Unterhaltungen, neueste zuerst ----------
+/** Mischt die Fotos der einzelnen Unterhaltungen nach Datum und lädt bei Bedarf nach. */
+class Photos {
+  list: Msg[] = []
+  private src = saved.map((c) => ({ c, buf: [] as Msg[], end: false, before: undefined as number | undefined }))
+  private busy: Promise<void> = Promise.resolve()
+  /** Sorgt dafür, dass mindestens n Fotos da sind, sofern es so viele gibt */
+  need(n: number) { return this.busy = this.busy.catch(() => {}).then(() => this.fill(n)) }
+  private async fill(n: number) {
+    while (this.list.length < n) {
+      await Promise.all(this.src.map(async (s) => {
+        while (!s.buf.length && !s.end) {
+          const r = await B.photos(s.c.id, s.before)
+          s.end = !r.more || !r.msgs.length
+          if (r.msgs.length) s.before = r.msgs.at(-1)!.id
+          s.buf = r.msgs.map((m) => ({ ...m, chat: s.c.id }))
+        }
+      }))
+      const s = this.src.filter((x) => x.buf.length).sort((a, b) => b.buf[0].at - a.buf[0].at)[0]
+      if (!s) return
+      this.list.push(s.buf.shift()!)
+    }
+  }
+}
+function album() {
+  const P = new Photos()
+  let i = 0, turn = 0
+  show('album', `<button class="top" data-a="back">${ic('back')}Zurück</button><div class="who" id="cap">Fotos</div><div class="main cam" id="photo"><p>Wird geladen …</p></div><div class="bar"><button data-a="newer" disabled>${ic('back')}Neuer</button><button data-a="older" disabled>${ic('next')}Älter</button></div>`, {
+    back: home, newer: () => go(-1), older: () => go(1),
+  })
+  const box = $('#photo'), btn = (a: string) => $<HTMLButtonElement>(`[data-a=${a}]`)
+  const say = (t: string) => { const p = document.createElement('p'); p.textContent = t; box.replaceChildren(p) }
+  async function go(d: number) {
+    const me = ++turn, want = i + d
+    if (want < 0) return
+    try {
+      if (want >= P.list.length) await P.need(want + 1)
+      if (me !== turn || screen !== 'album') return
+      const m = P.list[want]
+      if (!m) { if (!P.list.length) say('Noch keine Fotos vorhanden'); else btn('older').disabled = true; return }
+      i = want
+      const c = saved.find((x) => x.id === m.chat)!
+      $('#cap').textContent = `${m.me ? 'Von dir' : m.who}${c.group || m.me ? ` (${c.name})` : ''}, ${dayName(m.at)}${new Date(m.at).getFullYear() === new Date().getFullYear() ? '' : ' ' + new Date(m.at).getFullYear()}`
+      btn('newer').disabled = i === 0
+      btn('older').disabled = false
+      const wait = setTimeout(() => { if (me === turn) say('Wird geladen …') }, 300)
+      const u = await url(m).finally(() => clearTimeout(wait))
+      if (me !== turn || screen !== 'album') return
+      const im = new Image(); im.alt = 'Foto'; im.src = u; im.draggable = false; box.replaceChildren(im)
+      // Nächstes schon vorbereiten, am Ende den Knopf ausgrauen
+      await P.need(i + 2)
+      if (me !== turn || screen !== 'album') return
+      const nx = P.list[i + 1]
+      if (nx) url(nx).catch(() => {}); else btn('older').disabled = true
+    } catch (e) { console.error(e); if (me === turn && screen === 'album') say('Das Foto konnte nicht geladen werden.') }
+  }
+  let x = 0, y = 0
+  box.onpointerdown = (e) => { x = e.clientX; y = e.clientY }
+  box.onpointerup = (e) => { const dx = e.clientX - x; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - y)) go(dx < 0 ? 1 : -1) }
+  go(0)
+}
+
 // ---------- Verschicken ----------
 async function send(c: Saved, what: string, job: () => Promise<number>, again: () => void) {
   over('', '<p>Wird verschickt …</p>')
@@ -350,7 +425,7 @@ async function pick() {
       if (!order.length) return fail('Bitte mindestens eine Unterhaltung anhaken.')
       const before = new Set(saved.map((c) => c.id))
       saved = order.map((id) => { const c = all.find((x) => x.id === id)!; if (!before.has(id)) seen[id] = c.lastId; last[id] = c.lastId; return { id, name: c.name, group: c.group } })
-      set('chats', saved); set('seen', seen); shareWithWorker(order)
+      facesAt = 0; set('chats', saved); set('seen', seen); shareWithWorker(order)
       settings()
     },
   })
@@ -359,7 +434,7 @@ async function pick() {
 }
 function settings(note = '') {
   const p = !pushPossible() ? 'hier nicht möglich' : pushActive() ? 'eingeschaltet' : 'ausgeschaltet'
-  setup('settings', `<h2>Fast fertig</h2><p>Hierher zurück: in der Übersicht drei Sekunden auf das Wort „Übersicht“ drücken.</p><p class="err">${esc(note)}</p>
+  setup('settings', `<h2>Fast fertig</h2><p>Hierher zurück: in Gabble sechsmal schnell auf das Wort „Übersicht“ ganz oben tippen.</p><p class="err">${esc(note)}</p>
 <button class="big" data-a="home">Zur Übersicht</button><button class="big soft" data-a="pick">Unterhaltungen auswählen</button><p>Mitteilungen: <b>${p}</b></p>${pushPossible() ? '<button class="big soft" data-a="push">Mitteilungen einschalten</button><button class="big soft" data-a="test">Probe-Mitteilung</button>' : ''}<p>Dauerbetrieb: <b>${kiosk() ? 'ein' : 'aus'}</b>. Für ein Tablet, das am Ladekabel steht und nur Gabble zeigt.</p><button class="big soft" data-a="kiosk">Dauerbetrieb ${kiosk() ? 'ausschalten' : 'einschalten'}</button><button class="big soft" data-a="out">Abmelden</button><p>Stand: ${__V__.slice(0, 16).replace('T', ' ')}</p>`, {
     home, pick,
     kiosk: () => { set('kiosk', !kiosk()); stayAwake(); settings() },
@@ -385,7 +460,7 @@ function protect() {
   addEventListener('click', (e) => {
     if (e.isTrusted) while (depth < 10) history.pushState({ g: ++depth }, '')
     // Android: Leisten ausblenden, auch wieder nach versehentlichem Hereinwischen. Das iPad zeigt die App schon ohne Leisten.
-    if (standalone && !isIos && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches)
+    if (standalone && !isIos && !document.fullscreenElement)
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
   }, true)
   // Kein Kontextmenü, kein Zoomen mit zwei Fingern
@@ -403,19 +478,32 @@ async function stayAwake() {
   if (kiosk() && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null
   if (!kiosk() && lock) { lock.release().catch(() => {}); lock = null }
 }
+let slides: { u: string; m: Msg }[] = [], slidesFor = '', slideAt = 0
+/** Die zehn neuesten Fotos für das Ruhebild; neu geholt, sobald es neue Nachrichten gibt */
+async function loadSlides() {
+  const key = saved.map((c) => `${c.id}:${last[c.id] ?? 0}`).join()
+  if (key === slidesFor) return
+  slidesFor = key
+  try {
+    const P = new Photos(); await P.need(10)
+    const got = await Promise.all(P.list.slice(0, 10).map(async (m) => ({ m, u: await url(m).catch(() => '') })))
+    slides = got.filter((x) => x.u); slideAt = Date.now(); drawRest()
+  } catch { slidesFor = '' }
+}
 function drawRest() {
   if (REST.hidden) return
   const n = saved.filter(isNew), d = new Date()
-  const cls = n.length ? 'fresh' : night() ? 'night' : ''
+  const s = !n.length && !night() && slides.length ? slides[Math.floor((Date.now() - slideAt) / 60000) % slides.length] : null
+  const cls = n.length ? 'fresh' : night() ? 'night' : s ? 'slide' : ''
   const html = n.length
-    ? `${ic('mail')}<p>Neue Nachricht von</p><strong>${n.map((c) => esc(c.name)).join('<br>')}</strong><span class="big">Ansehen</span>`
-    : `<time>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><p>${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>`
+    ? `<span class="av">${n.length === 1 ? face(n[0]) : ic('mail')}</span><p>Neue Nachricht von</p><strong>${n.map((c) => esc(c.name)).join('<br>')}</strong><span class="big">Ansehen</span>`
+    : `${s ? `<img class="blur" src="${s.u}" alt=""><img src="${s.u}" alt="">` : ''}<div class="clock"><time>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><p>${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>`
   if (REST.className !== cls) REST.className = cls
   if (REST.dataset.h !== html) { REST.dataset.h = html; REST.innerHTML = html }
 }
 function rest() {
   if (screen !== 'home') home()
-  closeOver(); rung = 0; rungAt = Date.now(); REST.hidden = false; drawRest()
+  closeOver(); rung = 0; rungAt = Date.now(); REST.hidden = false; drawRest(); loadSlides()
 }
 REST.onclick = () => {
   REST.hidden = true
@@ -426,9 +514,9 @@ function kioskTick() {
   stayAwake()
   if (!kiosk() || document.hidden) return
   const busy = active || O.querySelector('video') || O.className === '' && !O.hidden
-  if (REST.hidden && !busy && ['home', 'chat', 'camera', 'preview', 'voice', 'review'].includes(screen) && Date.now() - touched > 180000) rest()
+  if (REST.hidden && !busy && ['home', 'chat', 'album', 'camera', 'preview', 'voice', 'review'].includes(screen) && Date.now() - touched > 180000) rest()
   if (REST.hidden) return
-  drawRest()
+  drawRest(); loadSlides()
   if (!saved.some(isNew)) rung = 0
   // Tagsüber alle zwei Minuten erinnern, höchstens fünfmal
   else if (!night() && rung < 5 && Date.now() - rungAt > 120000) { rung++; rungAt = Date.now(); ding() }
@@ -445,7 +533,7 @@ let hiddenAt = 0
 const within = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('Zeit abgelaufen')), ms))])
 async function wake() {
   if (document.hidden) { hiddenAt = Date.now(); return }
-  const idle = screen === 'home' || screen === 'chat'
+  const idle = ['home', 'chat', 'album'].includes(screen)
   if (!idle) return
   // Nach längerer Pause kappt das iPad die Verbindung still. Antwortet Telegram nicht, einmal sauber neu laden.
   try { await within(B.ping(), 8000); await refresh() } catch {

@@ -8,7 +8,7 @@ Einfacher Messenger für Senioren. Web-App auf Basis von Telegram, für iPad, An
 4. QR-Code mit einem Handy scannen, auf dem das Konto angemeldet ist: Telegram > richtiges Konto wählen > Einstellungen > Geräte > Desktop-Gerät verknüpfen.
 5. Unterhaltungen in der gewünschten Reihenfolge anhaken, dann „Mitteilungen einschalten“.
 
-Zurück in die Einrichtung: in der Übersicht drei Sekunden auf „Übersicht“ drücken.
+Zurück in die Einrichtung: in der Übersicht sechsmal schnell auf „Übersicht“ tippen.
 Üben ohne Telegram: `?demo` an die Adresse anhängen.
 
 ## Aufbau
@@ -31,3 +31,8 @@ Telegram stellt Mitteilungen an eigene Apps nur über ein eigenes Firebase-Proje
 
 ## Dauerbetrieb
 In der Einrichtung einschalten, wenn das Tablet am Ladekabel steht und nur Gabble zeigt: Der Bildschirm bleibt an, nach drei Minuten ohne Berührung erscheint eine Uhr, neue Nachrichten werden groß angezeigt. Erinnerungston alle zwei Minuten, höchstens fünfmal. Von 21 bis 8 Uhr dunkel und stumm.
+
+## Fotos
+„Alle Fotos ansehen“ in der Übersicht zeigt die Fotos aller freigegebenen Unterhaltungen, neueste zuerst. Im Dauerbetrieb zeigt das Ruhebild die zehn neuesten Fotos im Wechsel.
+
+Lenovo: Die drei Punkte am oberen Rand gehören zu Lenovos Fenstersteuerung und lassen sich in den Einstellungen abschalten (nach „Fenster“ suchen).

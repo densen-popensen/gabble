@@ -33,8 +33,11 @@ export class Telegram implements Backend {
     })
   }
 
+  private peers = new Map<number, Peer>()
+
   private chat(d: Dialog): Chat {
     const p: Peer = d.peer
+    this.peers.set(p.id, p)
     return { id: p.id, name: p.displayName, group: p.type === 'chat', lastId: d.lastMessage?.id ?? 0 }
   }
 
@@ -58,6 +61,17 @@ export class Telegram implements Backend {
     const limit = 25
     const r = await this.c.getHistory(chat, { limit, offset: before && { id: before.id, date: Math.floor(before.at / 1000) } })
     return { msgs: [...r].filter((m) => !m.isService).map((m) => this.msg(m)).reverse(), more: r.length >= limit }
+  }
+
+  async photos(chat: number, beforeId?: number) {
+    const limit = 20
+    const r = await this.c.searchMessages({ chatId: chat, filter: { _: 'inputMessagesFilterPhotos' }, limit, offset: beforeId })
+    return { msgs: [...r].map((m) => this.msg(m)).filter((m) => m.kind === 'photo' && (!beforeId || m.id < beforeId)), more: r.length >= limit }
+  }
+
+  async avatar(chat: number) {
+    const p = this.peers.get(chat)?.photo
+    return p ? asBlob(await this.c.downloadAsBuffer(p.big), 'image/jpeg') : null
   }
 
   /** Nachrichten in das einfache Format der Oberfläche übersetzen */

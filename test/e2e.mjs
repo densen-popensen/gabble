@@ -20,7 +20,7 @@ await c('Sprechen');await c('Start');await p.waitForSelector('.disc.rec');await 
 await c('Anhören');await p.waitForFunction(()=>/Stopp 00:0[1-3]/.test(document.body.textContent),null,{timeout:8000});ok('Eigene Aufnahme anhören',true)
 await c('Verschicken');await p.waitForSelector('#over.good');await p.waitForTimeout(6500);ok('Aufnahme im Verlauf, Antwort live im offenen Chat',await p.locator('.m.me [data-a=play]').count()==1&&await p.locator('.m',{hasText:'deine Stimme'}).count()==1);await s()
 await p.reload();await p.waitForSelector('.row');ok('Nach Neustart direkt Übersicht',true)
-await p.locator('#title').hover();await p.mouse.down();await p.waitForTimeout(3200);await p.mouse.up();ok('Einrichtung über langes Drücken',await p.locator('text=Unterhaltungen auswählen').count()==1)
+for(let i=0;i<5;i++)await p.locator('#title').click();ok('Fünfmal reicht nicht',await p.locator('.row').count()>0);await p.locator('#title').click();ok('Einrichtung über sechsmal Tippen',await p.locator('text=Unterhaltungen auswählen').count()==1)
 ok('Service Worker aktiv',await p.evaluate(async()=>!!(await navigator.serviceWorker.ready).active))
 await p.waitForTimeout(500);await cx.setOffline(true);await p.reload();await p.waitForSelector('.row');ok('Startet ohne Internet',true);await cx.setOffline(false)
 await cx.clearPermissions();await p.evaluate(()=>{navigator.mediaDevices.getUserMedia=()=>Promise.reject(new Error('NotAllowedError'))});await c('Peter');await c('Foto');await p.waitForSelector('#over.bad');ok('Verständliche Meldung ohne Kamerafreigabe',true)

@@ -1,7 +1,7 @@
 :root{color-scheme:light;--head:#46708f;--head2:#c3d5ec;--ink:#111;--blue:#0b72b5;--red:#d32f2f;--gold:#ffc107;--chat:#dcdfe3}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%;touch-action:pan-y}img{-webkit-user-drag:none}
 body{margin:0;background:var(--head);color:var(--ink);font:1.375rem/1.35 Roboto,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}

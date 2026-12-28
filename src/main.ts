@@ -314,7 +314,7 @@ function review(c: Saved, ogg: Uint8Array, s: number, w: number[]) {
 // ---------- Einrichtung (für Angehörige) ----------
 const setup = (name: string, html: string, acts: Acts) => show(name, `<div class="top">Einrichtung</div><div class="main set">${html}</div>`, acts)
 const isIos = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 function installHint() {
   setup('install', `<h2>Zuerst auf den Startbildschirm</h2><ol><li>In Safari auf das Teilen-Symbol tippen.</li><li>„Zum Home-Bildschirm“ wählen und „Hinzufügen“ tippen.</li><li>Gabble dort öffnen und weitermachen.</li></ol><p>Nur so funktionieren Vollbild und Mitteilungen. Die Anmeldung gilt jeweils nur an dem Ort, an dem sie gemacht wurde.</p><button class="big soft" data-a="go">Trotzdem hier weiter</button>`, { go: () => askKeys() })
@@ -371,6 +371,28 @@ function settings(note = '') {
   })
 }
 
+// ---------- Schutz vor Vertippen ----------
+function protect() {
+  // Zurück-Taste und Wischgeste: wie „Zurück“ in Gabble, statt die App zu verlassen
+  let armed = false
+  const arm = () => { if (!armed) { armed = true; history.pushState({ gabble: 1 }, '') } }
+  addEventListener('popstate', () => {
+    armed = false
+    if (!O.hidden) O.querySelector<HTMLElement>('[data-close]')?.click()
+    else V.querySelector<HTMLElement>('[data-a=back]')?.click()
+    arm()
+  })
+  addEventListener('click', () => {
+    arm()
+    // Android: Leisten ausblenden, auch wieder nach versehentlichem Hereinwischen. Das iPad zeigt die App schon ohne Leisten.
+    if (standalone && !isIos && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches)
+      document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+  }, true)
+  // Kein Kontextmenü, kein Zoomen mit zwei Fingern
+  addEventListener('contextmenu', (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault() })
+  addEventListener('gesturestart', (e) => e.preventDefault())
+}
+
 // ---------- Frisch bleiben ----------
 const loaded = Date.now()
 let hiddenAt = 0
@@ -397,6 +419,7 @@ function fromHash() {
 }
 
 async function boot() {
+  protect()
   navigator.storage?.persist?.().catch(() => {})
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register('sw.js').catch(console.error)

@@ -24,3 +24,7 @@ Zugangsdaten gehören nicht ins Repository, sie bleiben auf dem Gerät.
 Telegram stellt Mitteilungen an eigene Apps nur über ein eigenes Firebase-Projekt zu.
 - Öffentlich, gehört in `public/config.json` unter `firebase`: `apiKey`, `projectId`, `messagingSenderId`, `appId`, `vapidKey`.
 - **Geheim**, nur auf my.telegram.org unter „Push credentials > FCM“ hochladen: die JSON-Datei des Dienstkontos. Niemals ins Repository.
+
+## Tablet auf Gabble sperren
+- Android: Einstellungen > Sicherheit > Bildschirmfixierung / App anheften einschalten, dazu „PIN zum Lösen“. Gabble öffnen, letzte Apps, auf das Gabble-Symbol tippen, anheften.
+- iPad: Einstellungen > Bedienungshilfen > Geführter Zugriff. Gabble öffnen, obere Taste (bzw. Home-Taste) dreimal drücken.

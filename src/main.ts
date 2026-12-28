@@ -53,7 +53,7 @@ function refresh() {
   return refreshing ??= (async () => {
     try {
       for (const c of await B.chats(saved.map((x) => x.id))) last[c.id] = c.lastId
-      drawList(); badge()
+      drawList(); drawRest(); badge()
       if (screen === 'chat' && cur) await loadChat(cur)
     } finally { refreshing = null }
   })()
@@ -360,8 +360,9 @@ async function pick() {
 function settings(note = '') {
   const p = !pushPossible() ? 'hier nicht möglich' : pushActive() ? 'eingeschaltet' : 'ausgeschaltet'
   setup('settings', `<h2>Fast fertig</h2><p>Hierher zurück: in der Übersicht drei Sekunden auf das Wort „Übersicht“ drücken.</p><p class="err">${esc(note)}</p>
-<button class="big" data-a="home">Zur Übersicht</button><button class="big soft" data-a="pick">Unterhaltungen auswählen</button><p>Mitteilungen: <b>${p}</b></p>${pushPossible() ? '<button class="big soft" data-a="push">Mitteilungen einschalten</button><button class="big soft" data-a="test">Probe-Mitteilung</button>' : ''}<button class="big soft" data-a="out">Abmelden</button><p>Stand: ${__V__.slice(0, 16).replace('T', ' ')}</p>`, {
+<button class="big" data-a="home">Zur Übersicht</button><button class="big soft" data-a="pick">Unterhaltungen auswählen</button><p>Mitteilungen: <b>${p}</b></p>${pushPossible() ? '<button class="big soft" data-a="push">Mitteilungen einschalten</button><button class="big soft" data-a="test">Probe-Mitteilung</button>' : ''}<p>Dauerbetrieb: <b>${kiosk() ? 'ein' : 'aus'}</b>. Für ein Tablet, das am Ladekabel steht und nur Gabble zeigt.</p><button class="big soft" data-a="kiosk">Dauerbetrieb ${kiosk() ? 'ausschalten' : 'einschalten'}</button><button class="big soft" data-a="out">Abmelden</button><p>Stand: ${__V__.slice(0, 16).replace('T', ' ')}</p>`, {
     home, pick,
+    kiosk: () => { set('kiosk', !kiosk()); stayAwake(); settings() },
     push: () => { enablePush(B).then(() => settings('Mitteilungen sind eingeschaltet.'), (e) => { console.error(e); settings('Nicht geklappt: ' + (e?.message ?? e)) }) },
     test: () => { notice('Gabble', 'So sieht eine Mitteilung aus.').catch((e) => settings('Nicht geklappt: ' + (e?.message ?? e))) },
     out: (b) => {
@@ -374,16 +375,15 @@ function settings(note = '') {
 // ---------- Schutz vor Vertippen ----------
 function protect() {
   // Zurück-Taste und Wischgeste: wie „Zurück“ in Gabble, statt die App zu verlassen
-  let armed = false
-  const arm = () => { if (!armed) { armed = true; history.pushState({ gabble: 1 }, '') } }
-  addEventListener('popstate', () => {
-    armed = false
+  // Zehn Schritte Vorrat, weil Chrome nur Einträge zählt, die beim Tippen entstanden sind. Jedes Tippen füllt auf.
+  let depth = 0
+  addEventListener('popstate', (e) => {
+    depth = (e.state as { g?: number } | null)?.g ?? 0
     if (!O.hidden) O.querySelector<HTMLElement>('[data-close]')?.click()
     else V.querySelector<HTMLElement>('[data-a=back]')?.click()
-    arm()
   })
-  addEventListener('click', () => {
-    arm()
+  addEventListener('click', (e) => {
+    if (e.isTrusted) while (depth < 10) history.pushState({ g: ++depth }, '')
     // Android: Leisten ausblenden, auch wieder nach versehentlichem Hereinwischen. Das iPad zeigt die App schon ohne Leisten.
     if (standalone && !isIos && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches)
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
@@ -392,6 +392,52 @@ function protect() {
   addEventListener('contextmenu', (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault() })
   addEventListener('gesturestart', (e) => e.preventDefault())
 }
+
+// ---------- Dauerbetrieb: Bildschirm bleibt an, Ruhebild mit Uhr, große Anzeige bei neuer Nachricht ----------
+const REST = $('#rest')
+const kiosk = () => get('kiosk', false)
+const night = (h = new Date().getHours()) => h >= 21 || h < 8
+let touched = Date.now(), rung = 0, rungAt = 0, versionAt = Date.now()
+let lock: WakeLockSentinel | null = null
+async function stayAwake() {
+  if (kiosk() && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null
+  if (!kiosk() && lock) { lock.release().catch(() => {}); lock = null }
+}
+function drawRest() {
+  if (REST.hidden) return
+  const n = saved.filter(isNew), d = new Date()
+  const cls = n.length ? 'fresh' : night() ? 'night' : ''
+  const html = n.length
+    ? `${ic('mail')}<p>Neue Nachricht von</p><strong>${n.map((c) => esc(c.name)).join('<br>')}</strong><span class="big">Ansehen</span>`
+    : `<time>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><p>${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p>`
+  if (REST.className !== cls) REST.className = cls
+  if (REST.dataset.h !== html) { REST.dataset.h = html; REST.innerHTML = html }
+}
+function rest() {
+  if (screen !== 'home') home()
+  closeOver(); rung = 0; rungAt = Date.now(); REST.hidden = false; drawRest()
+}
+REST.onclick = () => {
+  REST.hidden = true
+  const n = saved.filter(isNew)
+  if (n.length === 1) openChat(n[0].id)
+}
+function kioskTick() {
+  stayAwake()
+  if (!kiosk() || document.hidden) return
+  const busy = active || O.querySelector('video') || O.className === '' && !O.hidden
+  if (REST.hidden && !busy && ['home', 'chat', 'camera', 'preview', 'voice', 'review'].includes(screen) && Date.now() - touched > 180000) rest()
+  if (REST.hidden) return
+  drawRest()
+  if (!saved.some(isNew)) rung = 0
+  // Tagsüber alle zwei Minuten erinnern, höchstens fünfmal
+  else if (!night() && rung < 5 && Date.now() - rungAt > 120000) { rung++; rungAt = Date.now(); ding() }
+  if (Date.now() - versionAt > 3600e3) {
+    versionAt = Date.now()
+    fetch('version.json', { cache: 'no-store' }).then((r) => r.json()).then((v) => { if (v.v !== __V__ && !REST.hidden) location.reload() }).catch(() => {})
+  }
+}
+addEventListener('pointerdown', () => { touched = Date.now() }, true)
 
 // ---------- Frisch bleiben ----------
 const loaded = Date.now()
@@ -438,7 +484,7 @@ async function boot() {
   B.on((e) => {
     if (e.type === 'net') { clearTimeout(netTimer); if (e.ok) NET.hidden = true; else netTimer = window.setTimeout(() => { NET.hidden = false }, 5000); return }
     if (e.type === 'chat' && !saved.some((c) => c.id === e.chat)) return
-    if (e.type === 'chat' && e.incoming && !['rec', 'voice', 'review'].includes(screen)) ding()
+    if (e.type === 'chat' && e.incoming && !(kiosk() && night()) && !['rec', 'voice', 'review'].includes(screen)) ding()
     // App läuft, liegt aber im Hintergrund: Mitteilung direkt anzeigen
     if (e.type === 'chat' && e.incoming && document.hidden && pushPossible() && Notification.permission === 'granted') {
       const c = saved.find((x) => x.id === e.chat)!, m = e.msg
@@ -471,6 +517,8 @@ async function boot() {
   }
   renewPush(B).catch(console.error)
   document.addEventListener('visibilitychange', wake)
+  document.addEventListener('visibilitychange', stayAwake)
+  stayAwake(); setInterval(kioskTick, 5000)
   addEventListener('online', wake)
   setInterval(() => { if (!document.hidden && (screen === 'home' || screen === 'chat')) refresh().catch(() => {}) }, 30000)
 }

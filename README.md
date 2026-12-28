@@ -28,3 +28,6 @@ Telegram stellt Mitteilungen an eigene Apps nur über ein eigenes Firebase-Proje
 ## Tablet auf Gabble sperren
 - Android: Einstellungen > Sicherheit > Bildschirmfixierung / App anheften einschalten, dazu „PIN zum Lösen“. Gabble öffnen, letzte Apps, auf das Gabble-Symbol tippen, anheften.
 - iPad: Einstellungen > Bedienungshilfen > Geführter Zugriff. Gabble öffnen, obere Taste (bzw. Home-Taste) dreimal drücken.
+
+## Dauerbetrieb
+In der Einrichtung einschalten, wenn das Tablet am Ladekabel steht und nur Gabble zeigt: Der Bildschirm bleibt an, nach drei Minuten ohne Berührung erscheint eine Uhr, neue Nachrichten werden groß angezeigt. Erinnerungston alle zwei Minuten, höchstens fünfmal. Von 21 bis 8 Uhr dunkel und stumm.

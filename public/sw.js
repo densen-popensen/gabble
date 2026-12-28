@@ -1,4 +1,4 @@
-const CACHE = 'gabble-v3'
+const CACHE = 'gabble-v4'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 // Feste Dateien aus dem Speicher, die Startseite immer frisch (mit Speicher als Reserve ohne Internet)
